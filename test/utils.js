@@ -2,7 +2,7 @@
 
 const { describe, it } = require('mocha')
 const assert = require('node:assert')
-const { normalizeOptions } = require('../lib/utils.js')
+const { normalizeOptions, parseLimit } = require('../lib/utils.js')
 
 describe('normalizeOptions(options, defaultType)', () => {
   it('should return default options when no options are provided', () => {
@@ -90,6 +90,12 @@ describe('normalizeOptions(options, defaultType)', () => {
       it('should accept a number limit', () => {
         const result = normalizeOptions({ limit: 1234 }, 'application/json')
         assert.strictEqual(result.limit, 1234)
+      })
+
+      it('should accept a function limit', () => {
+        const limit = (req) => req.headers['x-tenant'] === 'large' ? '10mb' : '100kb'
+        const result = normalizeOptions({ limit }, 'application/json')
+        assert.strictEqual(result.limit, limit)
       })
 
       it('should parse a string limit', () => {
@@ -205,5 +211,21 @@ describe('normalizeOptions(options, defaultType)', () => {
       assert.strictEqual(result.shouldParse({ headers: { 'content-type': 'application/ld+json' } }), true)
       assert.strictEqual(result.shouldParse({ headers: { 'content-type': 'application/xml' } }), false)
     })
+  })
+})
+
+describe('parseLimit(limit)', () => {
+  it('should parse a number limit', () => {
+    assert.strictEqual(parseLimit(1234), 1234)
+  })
+
+  it('should parse a string limit', () => {
+    assert.strictEqual(parseLimit('200kb'), 200 * 1024)
+  })
+
+  it('should throw an error for an invalid limit', () => {
+    assert.throws(() => {
+      parseLimit('invalid')
+    }, /option limit "invalid" is invalid/)
   })
 })
